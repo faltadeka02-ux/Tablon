@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tablon - Android 2.3</title>
+<style>
+* { -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; width: 100%; background: #FFFFFF; color: #000000;
+  font-family: Arial, Helvetica, sans-serif; font-size: 14px; }
+.mono { font-family: "Courier New", Courier, monospace; }
+.hidden { display: none !important; }
+
+#status-banner { position: fixed; top: 8px; left: 5%; width: 90%; z-index: 99;
+  background: #000; color: #fff; padding: 8px 10px; font-size: 12px; font-weight: bold; text-align: center; border-radius: 4px; }
+
+/* Pantalla de acceso */
+#access-screen { padding: 12px; }
+.access-wrap { max-width: 440px; margin: 0 auto; }
+.card { border: 2px solid #000; padding: 14px; background: #fff; border-radius: 6px; }
+.card-head { border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
+.tag { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; border: 1px solid #000; padding: 2px 5px; }
+h1 { font-size: 20px; margin: 8px 0 0 0; }
+.card-head p { margin: 5px 0 0 0; font-size: 13px; line-height: 1.3; }
+label.lbl { display: block; font-size: 11px; font-weight: bold; text-transform: uppercase; margin-bottom: 4px; }
+.field { margin-bottom: 12px; }
+input[type=text], textarea { display: block; width: 100%; border: 2px solid #000; background: #fff; color: #000; padding: 8px;
+  font-size: 15px; border-radius: 4px; font-family: inherit; }
+.hint { font-size: 11px; margin: 4px 0 0 0; color: #444; }
+.btn-main { display: block; width: 100%; background: #000; color: #fff; font-weight: bold; font-size: 15px; padding: 11px;
+  border: 2px solid #000; border-radius: 4px; cursor: pointer; }
+.card-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid #000; font-size: 11px; color: #444; }
+
+/* Pantalla del tablon (sin Flexbox, scroll nativo de pagina) */
+#board-screen { display: none; background: #fff; }
+#board-screen.on { display: block; }
+
+header.top { position: fixed; top: 0; left: 0; right: 0; height: 54px; z-index: 20;
+  border-bottom: 2px solid #000; padding: 6px 8px; background: #fff; }
+.top-left { float: left; width: 72%; overflow: hidden; }
+.top-right { float: right; width: 28%; text-align: right; }
+.room-name { display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: #000; color: #fff; font-size: 11px; font-weight: bold; text-transform: uppercase; padding: 1px 5px; vertical-align: middle; }
+.count { display: inline-block; font-size: 11px; border: 1px solid #000; padding: 0 4px; margin-left: 4px; vertical-align: middle; }
+.who { font-size: 11px; margin: 3px 0 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctrl button { border: 1px solid #000; background: #fff; color: #000; padding: 6px 8px; font-size: 12px; font-weight: bold; border-radius: 4px; margin-top: 4px; }
+
+/* Margenes superior e inferior para no quedar tapado por header y footer fijos */
+#messages-container { padding: 60px 8px 66px 8px; background: #fff; min-height: 100%; }
+.msg { padding: 10px 6px; border-bottom: 1px solid #000; }
+.msg.own { border-left: 4px solid #000; padding-left: 8px; background: #F5F5F5; }
+.msg-head { margin-bottom: 4px; overflow: hidden; }
+.msg-author { float: left; font-weight: bold; font-size: 13px; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me { font-size: 10px; border: 1px solid #000; padding: 0 3px; margin-left: 5px; font-weight: normal; }
+.msg-time { float: right; font-size: 11px; color: #444; }
+.msg-text { clear: both; font-size: 14px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
+
+.empty { padding: 30px 10px; text-align: center; }
+.empty b { font-size: 15px; }
+.empty p { font-size: 13px; color: #333; margin: 6px 0 0 0; }
+.code { background: #F4F4F4; border: 1px solid #000; padding: 1px 4px; }
+
+footer.send { position: fixed; bottom: 0; left: 0; right: 0; height: 56px; z-index: 20;
+  border-top: 2px solid #000; background: #fff; padding: 6px 8px; }
+.send-input-wrap { margin-right: 74px; }
+#message-input { height: 40px; padding: 8px; font-size: 14px; }
+#btn-send { position: absolute; right: 8px; top: 6px; width: 68px; height: 40px;
+  background: #000; color: #fff; font-weight: bold; font-size: 14px; border: 2px solid #000; border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<div id="status-banner" class="hidden"><span id="status-banner-text"></span></div>
+
+<div id="access-screen">
+  <div class="access-wrap">
+    <div class="card">
+      <div class="card-head">
+        <span class="tag mono">HILO EN VIVO</span>
+        <h1>Tablon Compartido</h1>
+        <p>Mensajeria rapida en un unico hilo comun.</p>
+      </div>
+      <form id="join-form" novalidate>
+        <div class="field">
+          <label class="lbl" for="input-alias">1. Tu Alias / Nombre</label>
+          <input type="text" id="input-alias" maxlength="28" placeholder="Ej. Javier" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="lbl" for="input-room">2. Clave de la Sala</label>
+          <input type="text" id="input-room" class="mono" maxlength="40" placeholder="Ej. sala-privada-2026" autocomplete="off" autocapitalize="off">
+        </div>
+        <div class="field">
+          <label class="lbl" for="input-server">3. Servidor / Proxy HTTP</label>
+          <input type="text" id="input-server" class="mono" value="https://ntfy.sh/" autocomplete="off" autocapitalize="off">
+          <p class="hint">En Android 2.3 usa Opera Mini o apunta por http:// a un proxy local.</p>
+        </div>
+        <button type="submit" id="btn-enter" class="btn-main">Entrar al tablon &rarr;</button>
+      </form>
+      <div class="card-foot"><span class="mono">v1.2 &middot; Legacy WebKit (Android 2.3)</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="board-screen">
+  <header class="top">
+    <div class="top-left">
+      <div><span class="room-name mono" id="header-room-name">SALA</span><span id="header-msg-count" class="count mono">0</span></div>
+      <p class="who">Alias: <strong id="header-alias-name">Usuario</strong></p>
+    </div>
+    <div class="top-right ctrl">
+      <button type="button" id="btn-refresh">Act.</button>
+      <button type="button" id="btn-leave-room">Salir</button>
+    </div>
+  </header>
+
+  <div id="messages-container">
+    <div class="empty"><b>Cargando el hilo...</b></div>
+  </div>
+
+  <footer class="send">
+    <form id="message-form">
+      <div class="send-input-wrap">
+        <input type="text" id="message-input" maxlength="1200" placeholder="Escribe un mensaje..." autocomplete="off">
+      </div>
+      <button type="submit" id="btn-send">Enviar</button>
+    </form>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var POLL_MS = 5000;
+
+  function uuid() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+      return v.toString(16);
+    });
+  }
+
+  var state = {
+    server: 'https://ntfy.sh/',
+    alias: '', roomKey: '', roomDisplay: '', topic: '',
+    clientId: uuid(), messages: [], known: {}, lastId: '',
+    initialDone: false, pollTimer: null, polling: false, delay: POLL_MS, gen: 0
+  };
+
+  function $(id) { return document.getElementById(id); }
+  var dom = {
+    accessScreen: $('access-screen'), boardScreen: $('board-screen'),
+    joinForm: $('join-form'), inputAlias: $('input-alias'), inputRoom: $('input-room'), inputServer: $('input-server'),
+    headerRoomName: $('header-room-name'), headerAliasName: $('header-alias-name'), headerMsgCount: $('header-msg-count'),
+    messagesContainer: $('messages-container'), messageForm: $('message-form'), messageInput: $('message-input'),
+    btnLeaveRoom: $('btn-leave-room'), btnRefresh: $('btn-refresh'),
+    statusBanner: $('status-banner'), statusBannerText: $('status-banner-text')
+  };
+
+  function hasClass(el, c) { return (' ' + el.className + ' ').indexOf(' ' + c + ' ') > -1; }
+  function addClass(el, c) { if (!hasClass(el, c)) el.className = (el.className + ' ' + c).replace(/^\s+/, ''); }
+  function removeClass(el, c) { el.className = (' ' + el.className + ' ').replace(' ' + c + ' ', ' ').replace(/^\s+|\s+$/g, ''); }
+  function trim(s) { return String(s).replace(/^\s+|\s+$/g, ''); }
+
+  var bannerTimeout = null;
+  function showBanner(msg, duration) {
+    dom.statusBannerText.innerHTML = escapeHtml(msg);
+    removeClass(dom.statusBanner, 'hidden');
+    clearTimeout(bannerTimeout);
+    bannerTimeout = setTimeout(function () { addClass(dom.statusBanner, 'hidden'); }, duration || 3500);
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function makeTopic(raw) {
+    var s = trim(raw).toLowerCase();
+    s = s.replace(/[áàäâ]/g, 'a').replace(/[éèëê]/g, 'e').replace(/[íìïî]/g, 'i').replace(/[óòöô]/g, 'o').replace(/[úùüû]/g, 'u').replace(/ñ/g, 'n');
+    s = s.replace(/\s+/g, '-').replace(/[^a-z0-9_-]/g, '-').replace(/-+/g, '-');
+    return 'tablon-' + s.slice(0, 48);
+  }
+
+  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+  function xhr(method, url, body, cb) {
+    var x = new XMLHttpRequest();
+    x.open(method, url, true);
+    x.onreadystatechange = function () {
+      if (x.readyState === 4) cb(x.status, x.responseText || '');
+    };
+    try { x.send(body || null); } catch (e) { cb(0, ''); }
+  }
+
+  function isOwn(m) {
+    return m.clientId === state.clientId || (m.author && String(m.author).toLowerCase() === state.alias.toLowerCase());
+  }
+
+  function parseLines(text) {
+    var out = [], lines = text.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      var ln = trim(lines[i]);
+      if (!ln) continue;
+      var o;
+      try { o = JSON.parse(ln); } catch (e) { continue; }
+      if (!o || o.event !== 'message' || !o.id) continue;
+      var data = null;
+      try { data = JSON.parse(o.message); } catch (e2) { data = null; }
+      var m = { id: o.id, time: (o.time || 0) * 1000 };
+      if (data && typeof data === 'object' && data.t !== undefined) {
+        m.author = data.a || 'Anonimo'; m.clientId = data.c || ''; m.text = String(data.t);
+      } else {
+        m.author = 'Anonimo'; m.clientId = ''; m.text = String(o.message || '');
+      }
+      out.push(m);
+    }
+    return out;
+  }
+
+  function schedule(ms) {
+    clearTimeout(state.pollTimer);
+    var g = state.gen;
+    state.pollTimer = setTimeout(function () { if (g === state.gen) poll(); }, ms);
+  }
+
+  function poll() {
+    if (!state.topic || state.polling) return;
+    state.polling = true;
+    var g = state.gen;
+    var since = state.lastId ? encodeURIComponent(state.lastId) : 'all';
+    var url = state.server + state.topic + '/json?poll=1&since=' + since;
+    xhr('GET', url, null, function (status, text) {
+      state.polling = false;
+      if (g !== state.gen) return;
+      if (status === 200) {
+        state.delay = POLL_MS;
+        var fresh = parseLines(text), added = [], i;
+        for (i = 0; i < fresh.length; i++) {
+          var m = fresh[i];
+          state.lastId = m.id;
+          if (!state.known[m.id]) { state.known[m.id] = true; state.messages.push(m); added.push(m); }
+        }
+        if (added.length || !state.initialDone) {
+          state.messages.sort(function (a, b) { return a.time - b.time; });
+          state.initialDone = true;
+          render();
+        }
+      } else if (status === 429) {
+        state.delay = Math.min(state.delay * 2, 60000);
+      } else {
+        if (state.delay < 30000) state.delay += 5000;
+        if (!state.initialDone) { render(); }
+        showBanner('Error red/SSL (status ' + status + '). Usa proxy HTTP u Opera Mini.');
+      }
+      schedule(state.delay);
+    });
+  }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(ms) { var d = new Date(ms || new Date().getTime()); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+
+  function render() {
+    var msgs = state.messages, c = dom.messagesContainer;
+    dom.headerMsgCount.innerHTML = String(msgs.length);
+    if (!msgs.length) {
+      c.innerHTML = '<div class="empty"><b>El tablon esta vacio.</b>' +
+        '<p>Sala: <span class="code mono">' + escapeHtml(state.roomDisplay) + '</span></p></div>';
+      return;
+    }
+    var html = [];
+    for (var i = 0; i < msgs.length; i++) {
+      var m = msgs[i], own = isOwn(m);
+      html.push('<div class="msg' + (own ? ' own' : '') + '"><div class="msg-head">' +
+        '<span class="msg-author">' + escapeHtml(m.author) + (own ? '<span class="me mono">tu</span>' : '') + '</span>' +
+        '<span class="msg-time mono">' + fmt(m.time) + '</span></div>' +
+        '<div class="msg-text">' + escapeHtml(m.text) + '</div></div>');
+    }
+    c.innerHTML = html.join('');
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+
+  function enterRoom(rawAlias, rawRoom, rawServer) {
+    var alias = trim(rawAlias), room = trim(rawRoom), srv = trim(rawServer) || 'https://ntfy.sh/';
+    if (srv.charAt(srv.length - 1) !== '/') srv += '/';
+    if (!alias || !room) { showBanner('Escribe alias y clave de sala.'); return; }
+    state.gen++;
+    clearTimeout(state.pollTimer);
+    state.polling = false;
+    state.server = srv; state.alias = alias; state.roomDisplay = room; state.roomKey = room.toLowerCase();
+    state.topic = makeTopic(room);
+    state.messages = []; state.known = {}; state.lastId = ''; state.initialDone = false; state.delay = POLL_MS;
+
+    lsSet('tablon_ntfy_alias', alias); lsSet('tablon_ntfy_room', room); lsSet('tablon_ntfy_srv', srv);
+
+    dom.headerRoomName.innerHTML = escapeHtml(room);
+    dom.headerAliasName.innerHTML = escapeHtml(alias);
+    dom.headerMsgCount.innerHTML = '0';
+    addClass(dom.accessScreen, 'hidden');
+    addClass(dom.boardScreen, 'on');
+    dom.messagesContainer.innerHTML = '<div class="empty"><p>Conectando con <strong>' + escapeHtml(room) + '</strong>...</p></div>';
+    poll();
+  }
+
+  function leaveRoom() {
+    state.gen++;
+    clearTimeout(state.pollTimer);
+    state.polling = false; state.topic = '';
+    lsDel('tablon_ntfy_room');
+    removeClass(dom.boardScreen, 'on');
+    removeClass(dom.accessScreen, 'hidden');
+    dom.inputRoom.value = '';
+  }
+
+  var sending = false;
+  function sendMessage() {
+    if (sending) return;
+    var raw = dom.messageInput.value, text = trim(raw);
+    if (!text || !state.topic) return;
+    sending = true;
+    dom.messageInput.value = '';
+    var payload = JSON.stringify({ a: state.alias, c: state.clientId, t: text });
+    xhr('POST', state.server + state.topic, payload, function (status) {
+      sending = false;
+      if (status >= 200 && status < 300) {
+        state.polling = false;
+        clearTimeout(state.pollTimer);
+        poll();
+      } else {
+        dom.messageInput.value = raw;
+        showBanner('Error al enviar (status ' + status + ').');
+      }
+    });
+  }
+
+  dom.joinForm.addEventListener('submit', function (e) { e.preventDefault(); enterRoom(dom.inputAlias.value, dom.inputRoom.value, dom.inputServer.value); }, false);
+  dom.messageForm.addEventListener('submit', function (e) { e.preventDefault(); sendMessage(); }, false);
+  dom.btnLeaveRoom.addEventListener('click', leaveRoom, false);
+  dom.btnRefresh.addEventListener('click', function () {
+    state.polling = false; clearTimeout(state.pollTimer); poll(); showBanner('Actualizando...', 1200);
+  }, false);
+
+  window.addEventListener('load', function () {
+    var a = lsGet('tablon_ntfy_alias'), r = lsGet('tablon_ntfy_room'), s = lsGet('tablon_ntfy_srv');
+    if (s) dom.inputServer.value = s;
+    if (a) dom.inputAlias.value = a;
+    if (r) dom.inputRoom.value = r;
+    if (a && r) enterRoom(a, r, s);
+  }, false);
+})();
+</script>
+</body>
+</html>
